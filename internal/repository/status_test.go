@@ -128,6 +128,33 @@ func TestReviewScopeDocumentPathsPreservesLeadingWhitespace(t *testing.T) {
 	}
 }
 
+func TestReviewScopeDocumentDiffUsesPrivateSnapshotAndEligiblePaths(t *testing.T) {
+	var invocation runner.Invocation
+	scope := &ReviewScope{
+		mergeBase: "base",
+		Root:      "/review-root",
+		Runner: &scriptedRunner{t: t, run: func(got runner.Invocation) (runner.Result, error) {
+			invocation = got
+			return runner.Result{Stdout: "diff --git a/docs/a.md b/docs/a.md\n"}, nil
+		}},
+	}
+
+	diff, err := scope.documentDiff(context.Background(), []string{"docs/a.md", "docs/it's.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff == "" {
+		t.Fatal("document diff is empty")
+	}
+	wantArgs := []string{"-C", "/review-root", "diff", "--cached", "--no-ext-diff", "base", "--", ":(top,literal)docs/a.md", ":(top,literal)docs/it's.md"}
+	if !reflect.DeepEqual(invocation.Args, wantArgs) {
+		t.Fatalf("args = %#v, want %#v", invocation.Args, wantArgs)
+	}
+	if invocation.Executable != "git" || !reflect.DeepEqual(invocation.Env, scope.snapshotEnvironment()) {
+		t.Fatalf("invocation = %#v, want private Git snapshot", invocation)
+	}
+}
+
 func TestPublishUsesDirectRefspecAndReusesPR(t *testing.T) {
 	fake := &scriptedRunner{t: t, run: func(inv runner.Invocation) (runner.Result, error) {
 		switch strings.Join(inv.Args, " ") {

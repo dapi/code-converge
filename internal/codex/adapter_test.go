@@ -68,6 +68,8 @@ type recordingRunner struct {
 	reviewMessagePath string
 	reviewDirMode     os.FileMode
 	reviewSchemaMode  os.FileMode
+	documentPaths     string
+	documentDiff      string
 }
 
 func (r *recordingRunner) Run(_ context.Context, invocation runner.Invocation) (runner.Result, error) {
@@ -90,6 +92,10 @@ func (r *recordingRunner) Run(_ context.Context, invocation runner.Invocation) (
 		case strings.HasSuffix(args, "-c core.splitIndex=false ls-files -v -z"),
 			strings.HasSuffix(args, "add --sparse -A"):
 			return runner.Result{}, nil
+		case strings.Contains(args, "diff --cached --name-only -z"):
+			return runner.Result{Stdout: r.documentPaths}, nil
+		case strings.Contains(args, "diff --cached --no-ext-diff"):
+			return runner.Result{Stdout: r.documentDiff}, nil
 		default:
 			return runner.Result{}, fmt.Errorf("unexpected git invocation %q", args)
 		}
@@ -130,7 +136,7 @@ func newReviewAdapter(t *testing.T, r *recordingRunner, cfg config.Config) Adapt
 	if err := os.WriteFile(filepath.Join(root, ".git", "index"), []byte("test index"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	scope := &repository.ReviewScope{Runner: r, Base: "base", Root: root}
+	scope := &repository.ReviewScope{Runner: r, Base: "base", Root: root, DocumentReview: cfg.DocumentReview}
 	t.Cleanup(func() {
 		if err := scope.Close(); err != nil {
 			t.Errorf("close review scope: %v", err)
@@ -442,18 +448,21 @@ func TestDocumentReviewPromptScopesDiffToEligiblePaths(t *testing.T) {
 			"README.md",
 			"docs/it's.md",
 		},
+		DocumentDiff: "diff --git a/README.md b/README.md\n+review me\n",
 	}, config.Config{DocumentReview: true})
 
 	for _, want := range []string{
-		"git diff --cached merge-base -- ':(top,literal)README.md' ':(top,literal)docs/it'\\''s.md'",
+		"the authoritative scoped diff supplied below",
+		"do not use Git to decide whether there are changes",
 		"Eligible Markdown paths:\nREADME.md\ndocs/it's.md",
+		"Authoritative scoped diff:\n```diff\ndiff --git a/README.md b/README.md\n+review me",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("document review prompt does not contain %q:\n%s", want, prompt)
 		}
 	}
-	if strings.Contains(prompt, "git diff --cached merge-base so") {
-		t.Fatalf("document review prompt contains an unscoped diff instruction:\n%s", prompt)
+	if strings.Contains(prompt, "git diff --cached") {
+		t.Fatalf("document review prompt delegates scope discovery to Git:\n%s", prompt)
 	}
 }
 
@@ -491,6 +500,18 @@ func TestDocumentReviewEmptyScopeReturnsExplicitResultWithoutCodex(t *testing.T)
 	}
 	if got := codexInvocations(r.invocations); len(got) != 0 {
 		t.Fatalf("codex invocations = %#v", got)
+	}
+}
+
+func TestDocumentReviewRejectsMissingSnapshotDiff(t *testing.T) {
+	r := &recordingRunner{documentPaths: "README.md\x00"}
+	a := newReviewAdapter(t, r, config.Config{DocumentReview: true})
+	_, err := a.Review(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "empty diff") {
+		t.Fatalf("error = %v", err)
+	}
+	if got := codexInvocations(r.invocations); len(got) != 0 {
+		t.Fatalf("Codex invoked with missing snapshot diff: %#v", got)
 	}
 }
 

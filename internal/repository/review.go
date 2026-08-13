@@ -38,6 +38,11 @@ type ReviewTarget struct {
 	Env           []string
 	UnsetEnv      []string
 	DocumentPaths []string
+	// DocumentDiff is the authoritative document-review input captured from the
+	// same private snapshot that produced DocumentPaths. It avoids asking Codex
+	// to reconstruct the review scope through a shell whose environment may
+	// have been changed by repository tooling such as direnv.
+	DocumentDiff string
 }
 
 var gitTransportEnvironment = []string{
@@ -116,15 +121,25 @@ func (s *ReviewScope) Prepare(ctx context.Context) (ReviewTarget, error) {
 		return ReviewTarget{}, fmt.Errorf("snapshot worktree for review: %w", err)
 	}
 	var paths []string
+	var documentDiff string
 	if s.DocumentReview {
 		paths, err = s.documentPaths(ctx)
 		if err != nil {
 			return ReviewTarget{}, err
 		}
+		if len(paths) > 0 {
+			documentDiff, err = s.documentDiff(ctx, paths)
+			if err != nil {
+				return ReviewTarget{}, err
+			}
+			if strings.TrimSpace(documentDiff) == "" {
+				return ReviewTarget{}, errors.New("document review snapshot has eligible paths but an empty diff")
+			}
+		}
 	}
 	return ReviewTarget{
 		Base: s.base, BaseCommit: s.baseCommit, MergeBase: s.mergeBase, Source: s.source,
-		Env: env, UnsetEnv: reviewEnvironmentRemovals(), DocumentPaths: paths,
+		Env: env, UnsetEnv: reviewEnvironmentRemovals(), DocumentPaths: paths, DocumentDiff: documentDiff,
 	}, nil
 }
 
@@ -141,6 +156,18 @@ func (s *ReviewScope) documentPaths(ctx context.Context) ([]string, error) {
 		paths = append(paths, path)
 	}
 	return paths, nil
+}
+
+func (s *ReviewScope) documentDiff(ctx context.Context, paths []string) (string, error) {
+	args := s.rootGitArgs("diff", "--cached", "--no-ext-diff", s.mergeBase, "--")
+	for _, path := range paths {
+		args = append(args, ":(top,literal)"+path)
+	}
+	result, err := s.runGit(ctx, s.snapshotEnvironment(), args...)
+	if err != nil {
+		return "", fmt.Errorf("read document review snapshot diff: %w", err)
+	}
+	return result.Stdout, nil
 }
 
 func (s *ReviewScope) snapshotWorktree(ctx context.Context) error {

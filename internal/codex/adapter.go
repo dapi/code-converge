@@ -84,6 +84,9 @@ func (a *Adapter) Review(ctx context.Context) (ReviewResult, error) {
 	if a.Config.DocumentReview && len(target.DocumentPaths) == 0 {
 		return ReviewResult{Clean: true, ScopeEmpty: true, Scope: target}, nil
 	}
+	if a.Config.DocumentReview && strings.TrimSpace(target.DocumentDiff) == "" {
+		return ReviewResult{}, errors.New("document review target requires a non-empty snapshot diff")
+	}
 	args, err := scopedReviewArgs(a.Config, target)
 	if err != nil {
 		return ReviewResult{}, err
@@ -205,12 +208,8 @@ func reviewPrompt(target repository.ReviewTarget, configuration config.Config) s
 	diffCommand := fmt.Sprintf("git diff --cached %s", target.MergeBase)
 	inspectionInstruction := "Inspect related files when needed"
 	if configuration.DocumentReview {
-		pathspecs := make([]string, 0, len(target.DocumentPaths))
-		for _, path := range target.DocumentPaths {
-			pathspecs = append(pathspecs, shellQuote(":(top,literal)"+path))
-		}
-		diffCommand += " -- " + strings.Join(pathspecs, " ")
-		inspectionInstruction = "Inspect only the eligible paths listed below when needed"
+		diffCommand = "the authoritative scoped diff supplied below"
+		inspectionInstruction = "Inspect only the eligible paths listed below when needed; do not use Git to decide whether there are changes"
 	}
 	prompt := fmt.Sprintf(
 		`Review the changes in the prepared private Git index.
@@ -231,12 +230,9 @@ Return actionable code-review findings. Use an empty findings array when there a
 	}
 	if configuration.DocumentReview {
 		prompt += "\n\nEligible Markdown paths:\n" + strings.Join(target.DocumentPaths, "\n")
+		prompt += "\n\nAuthoritative scoped diff:\n```diff\n" + target.DocumentDiff + "\n```"
 	}
 	return prompt
-}
-
-func shellQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
 func (a *Adapter) FixFindings(ctx context.Context, report string) error {
