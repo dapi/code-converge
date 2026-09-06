@@ -16,6 +16,24 @@ import (
 	"github.com/dapi/code-converge/internal/runner"
 )
 
+var requiredCLIFlags = []string{"--print", "--mode", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve", "--no-tools", "--tools"}
+
+// Validate confirms that the selected executable exposes the non-interactive
+// protocol and isolation flags required by this adapter before a workflow starts.
+func Validate(ctx context.Context, r runner.Runner, executable string) error {
+	result, err := r.Run(ctx, runner.Invocation{Executable: executable, Args: []string{"--help"}})
+	if err != nil {
+		return fmt.Errorf("inspect Pi CLI capabilities: %w", err)
+	}
+	help := result.Stdout + "\n" + result.Stderr
+	for _, flag := range requiredCLIFlags {
+		if !strings.Contains(help, flag) {
+			return fmt.Errorf("Pi executable does not support required %s capability", flag)
+		}
+	}
+	return nil
+}
+
 type Adapter struct {
 	Runner        runner.Runner
 	Config        config.Config

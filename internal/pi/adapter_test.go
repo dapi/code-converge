@@ -24,6 +24,16 @@ func (r *fakeRunner) Run(_ context.Context, invocation runner.Invocation) (runne
 	return r.result, r.err
 }
 
+func TestValidate(t *testing.T) {
+	help := strings.Join(requiredCLIFlags, " ")
+	if err := Validate(context.Background(), &fakeRunner{result: runner.Result{Stdout: help}}, "pi"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate(context.Background(), &fakeRunner{result: runner.Result{Stdout: "--print"}}, "pi"); err == nil {
+		t.Fatal("expected unsupported capability error")
+	}
+}
+
 func TestFinalAssistantMessage(t *testing.T) {
 	output := "{\"type\":\"agent_start\"}\n" +
 		"{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"findings\\\":[]}\"}]}}\n" +

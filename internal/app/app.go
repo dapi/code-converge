@@ -306,6 +306,10 @@ func (a App) Run(ctx context.Context, args []string) int {
 	case "codex":
 		selectedAgent = &codex.Adapter{Runner: processRunner, Config: cfg, ReviewScope: reviewScope, Output: agentOutput}
 	case "pi":
+		if err := pi.Validate(runCtx, processRunner, cfg.PiExecutable); err != nil {
+			fmt.Fprintf(stderr, "code-converge: configuration: %v\n", err)
+			return workflow.ExitOperational
+		}
 		selectedAgent = &pi.Adapter{Runner: processRunner, Config: cfg, ReviewScope: reviewScope, Output: agentOutput}
 	default:
 		fmt.Fprintf(stderr, "code-converge: configuration: unsupported agent backend %q\n", cfg.AgentBackend)

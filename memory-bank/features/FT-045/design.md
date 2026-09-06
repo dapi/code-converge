@@ -21,7 +21,7 @@ must_not_define:
 
 ## Selected solution
 
-`agent-backend=codex` remains the built-in default. `agent-backend=pi` explicitly selects a locally installed Pi executable; `pi-executable` selects its command and defaults to `pi`. Both settings use existing CLI > project > user > environment > built-in precedence.
+`agent-backend=codex` remains the built-in default. `agent-backend=pi` explicitly selects a locally installed Pi executable; `pi-executable` selects its command and defaults to `pi`. Both settings use existing CLI > project > user > environment > built-in precedence. Before constructing a selected Pi workflow, Code-Converge runs `pi-executable --help` and fail-closes unless the required non-interactive JSON, isolation and edit-tool flags are advertised.
 
 The operator-owned Pi installation owns provider selection, credentials, model, thinking and transport. Code-Converge does not copy, inject, validate or report those values, and does not fall back to Codex after a selected Pi invocation fails.
 
