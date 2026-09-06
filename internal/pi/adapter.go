@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/dapi/code-converge/internal/agent"
@@ -86,11 +87,25 @@ func interactiveArgs() []string {
 }
 
 func reviewPatch(ctx context.Context, r runner.Runner, target repository.ReviewTarget) (string, error) {
-	result, err := r.Run(ctx, runner.Invocation{Executable: "git", Args: []string{"diff", "--cached", target.MergeBase}, Env: target.Env, UnsetEnv: target.UnsetEnv})
+	args := []string{"diff", "--cached", target.MergeBase}
+	if len(target.DocumentPaths) > 0 {
+		args = append(args, "--")
+		args = append(args, target.DocumentPaths...)
+	}
+	result, err := r.Run(ctx, runner.Invocation{Executable: scopedGitExecutable(target), Args: args, Env: target.Env, UnsetEnv: target.UnsetEnv})
 	if err != nil {
 		return "", fmt.Errorf("read private review patch: %w", err)
 	}
 	return result.Stdout, nil
+}
+
+func scopedGitExecutable(target repository.ReviewTarget) string {
+	for _, value := range target.Env {
+		if path, ok := strings.CutPrefix(value, "PATH="); ok && path != "" {
+			return filepath.Join(strings.Split(path, string(filepath.ListSeparator))[0], "git")
+		}
+	}
+	return "git"
 }
 
 func reviewPrompt(target repository.ReviewTarget, cfg config.Config, patch string) string {
@@ -125,7 +140,7 @@ func finalAssistantMessage(output string) (string, error) {
 		return "", errors.New("Pi JSONL output has a partial final line")
 	}
 	var candidate string
-	found := false
+	found, settled := false, false
 	scanner := bufio.NewScanner(strings.NewReader(output))
 	buffer := make([]byte, 0, 64*1024)
 	scanner.Buffer(buffer, 4*1024*1024)
@@ -138,8 +153,15 @@ func finalAssistantMessage(output string) (string, error) {
 		if err := json.Unmarshal([]byte(line), &item); err != nil {
 			return "", fmt.Errorf("parse Pi JSONL event: %w", err)
 		}
+		if item.Type == "agent_settled" {
+			settled = true
+			continue
+		}
 		if item.Type != "message_end" {
 			continue
+		}
+		if settled {
+			return "", errors.New("Pi output contains a message after agent_settled")
 		}
 		if item.Message == nil || item.Message.Role != "assistant" {
 			return "", errors.New("Pi message_end is not an assistant message")
@@ -157,6 +179,9 @@ func finalAssistantMessage(output string) (string, error) {
 	}
 	if !found {
 		return "", errors.New("Pi output has no assistant message_end event")
+	}
+	if !settled {
+		return "", errors.New("Pi output has no agent_settled event")
 	}
 	return candidate, nil
 }

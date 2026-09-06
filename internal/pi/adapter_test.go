@@ -36,9 +36,10 @@ func TestFinalAssistantMessage(t *testing.T) {
 
 func TestFinalAssistantMessageRejectsAmbiguousOutput(t *testing.T) {
 	for name, output := range map[string]string{
-		"partial":  "{\"type\":\"agent_start\"}",
-		"missing":  "{\"type\":\"agent_start\"}\n",
-		"multiple": "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"a\"}]}}\n{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"b\"}]}}\n",
+		"partial":   "{\"type\":\"agent_start\"}",
+		"missing":   "{\"type\":\"agent_start\"}\n",
+		"unsettled": "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"a\"}]}}\n",
+		"multiple":  "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"a\"}]}}\n{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"b\"}]}}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := finalAssistantMessage(output); err == nil {

@@ -386,7 +386,7 @@ func (f *appFakeRunner) Run(_ context.Context, invocation runner.Invocation) (ru
 		return f.status, f.statusErr
 	}
 	if invocation.Executable == "pi" && strings.Contains(strings.Join(invocation.Args, " "), "--mode json") {
-		return runner.Result{Stdout: "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"findings\\\":[],\\\"overall_correctness\\\":\\\"correct\\\",\\\"overall_explanation\\\":\\\"clean\\\",\\\"overall_confidence_score\\\":1}\"}]}}\n"}, f.err
+		return runner.Result{Stdout: "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"findings\\\":[],\\\"overall_correctness\\\":\\\"correct\\\",\\\"overall_explanation\\\":\\\"clean\\\",\\\"overall_confidence_score\\\":1}\"}]}}\n{\"type\":\"agent_settled\"}\n"}, f.err
 	}
 	isReview := strings.Contains(invocation.Stdin, "prepared private Git index")
 	for i, arg := range invocation.Args {
