@@ -141,7 +141,7 @@ func finalAssistantMessage(output string) (string, error) {
 		return "", errors.New("Pi JSONL output has a partial final line")
 	}
 	var candidate string
-	found, settled := false, false
+	found, settled, candidateIsLast := false, false, false
 	scanner := bufio.NewScanner(strings.NewReader(output))
 	buffer := make([]byte, 0, 64*1024)
 	scanner.Buffer(buffer, 4*1024*1024)
@@ -154,15 +154,19 @@ func finalAssistantMessage(output string) (string, error) {
 		if err := json.Unmarshal([]byte(line), &item); err != nil {
 			return "", fmt.Errorf("parse Pi JSONL event: %w", err)
 		}
+		if settled {
+			return "", errors.New("Pi output contains an event after agent_settled")
+		}
 		if item.Type == "agent_settled" {
+			if !candidateIsLast {
+				return "", errors.New("Pi output has no final assistant message before agent_settled")
+			}
 			settled = true
 			continue
 		}
+		candidateIsLast = false
 		if item.Type != "message_end" {
 			continue
-		}
-		if settled {
-			return "", errors.New("Pi output contains a message after agent_settled")
 		}
 		if item.Message == nil || item.Message.Role != "assistant" {
 			return "", errors.New("Pi message_end is not an assistant message")
@@ -173,7 +177,7 @@ func finalAssistantMessage(output string) (string, error) {
 		if len(item.Message.Content) != 1 || item.Message.Content[0].Type != "text" || item.Message.Content[0].Text == "" {
 			return "", errors.New("Pi final assistant message must contain exactly one non-empty text block")
 		}
-		candidate, found = item.Message.Content[0].Text, true
+		candidate, found, candidateIsLast = item.Message.Content[0].Text, true, true
 	}
 	if err := scanner.Err(); err != nil {
 		return "", fmt.Errorf("read Pi JSONL output: %w", err)
