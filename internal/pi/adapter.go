@@ -90,7 +90,9 @@ func reviewPatch(ctx context.Context, r runner.Runner, target repository.ReviewT
 	args := []string{"diff", "--cached", target.MergeBase}
 	if len(target.DocumentPaths) > 0 {
 		args = append(args, "--")
-		args = append(args, target.DocumentPaths...)
+		for _, path := range target.DocumentPaths {
+			args = append(args, ":(top,literal)"+path)
+		}
 	}
 	result, err := r.Run(ctx, runner.Invocation{Executable: scopedGitExecutable(target), Args: args, Env: target.Env, UnsetEnv: target.UnsetEnv})
 	if err != nil {

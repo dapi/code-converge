@@ -3,8 +3,11 @@ package pi
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/dapi/code-converge/internal/repository"
 
 	"github.com/dapi/code-converge/internal/config"
 	"github.com/dapi/code-converge/internal/runner"
@@ -46,6 +49,17 @@ func TestFinalAssistantMessageRejectsAmbiguousOutput(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
+	}
+}
+
+func TestReviewPatchUsesLiteralDocumentPathspecs(t *testing.T) {
+	r := &fakeRunner{}
+	_, err := reviewPatch(context.Background(), r, repository.ReviewTarget{MergeBase: "base", DocumentPaths: []string{":(exclude)secret.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := r.invocations[0].Args, []string{"diff", "--cached", "base", "--", ":(top,literal):(exclude)secret.md"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("args = %#v, want %#v", got, want)
 	}
 }
 
