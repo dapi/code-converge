@@ -401,6 +401,9 @@ func (w *Workflow) runFixCI(ctx context.Context, phase, cycle int, now func() ti
 }
 
 func (w *Workflow) stageModel(stage string) string {
+	if w.Config.AgentBackend == "pi" {
+		return "agent-default"
+	}
 	switch stage {
 	case "review":
 		if w.Config.ReviewModel == "" {
@@ -423,6 +426,9 @@ func (w *Workflow) stageModel(stage string) string {
 }
 
 func (w *Workflow) stageReasoningEffort(stage string) string {
+	if w.Config.AgentBackend == "pi" {
+		return "agent-default"
+	}
 	switch stage {
 	case "review":
 		if w.Config.ReviewEffort != "" {
