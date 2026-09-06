@@ -47,7 +47,6 @@ func (a *Adapter) Review(ctx context.Context) (agent.ReviewResult, error) {
 		Executable: a.Config.PiExecutable,
 		Args:       []string{"--print", "--mode", "json", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve", "--no-tools"},
 		Stdin:      reviewPrompt(target, a.Config, patch),
-		Output:     a.output(),
 	})
 	if err != nil {
 		return agent.ReviewResult{}, err
