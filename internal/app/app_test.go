@@ -385,6 +385,9 @@ func (f *appFakeRunner) Run(_ context.Context, invocation runner.Invocation) (ru
 		}
 		return f.status, f.statusErr
 	}
+	if invocation.Executable == "pi" && strings.Contains(strings.Join(invocation.Args, " "), "--mode json") {
+		return runner.Result{Stdout: "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"findings\\\":[],\\\"overall_correctness\\\":\\\"correct\\\",\\\"overall_explanation\\\":\\\"clean\\\",\\\"overall_confidence_score\\\":1}\"}]}}\n"}, f.err
+	}
 	isReview := strings.Contains(invocation.Stdin, "prepared private Git index")
 	for i, arg := range invocation.Args {
 		if arg == "--output-last-message" && i+1 < len(invocation.Args) && f.err == nil {
@@ -414,6 +417,21 @@ func TestNilStreamsAndCwdDoNotPanic(t *testing.T) {
 	if code != workflow.ExitSuccess {
 		t.Fatalf("code=%d", code)
 	}
+}
+
+func TestAppSelectsPiBackend(t *testing.T) {
+	root, home := testRepo(t)
+	fake := &appFakeRunner{t: t, statusResults: []runner.Result{{}, {}}}
+	code := (App{Cwd: root, Home: home, Runner: fake}).Run(context.Background(), []string{"--agent-backend=pi", "--no-session-log"})
+	if code != workflow.ExitSuccess {
+		t.Fatalf("code=%d invocations=%#v", code, fake.invocations)
+	}
+	for _, invocation := range fake.invocations {
+		if invocation.Executable == "pi" {
+			return
+		}
+	}
+	t.Fatalf("Pi was not invoked: %#v", fake.invocations)
 }
 
 func TestConfigCommandInvalidFlagDoesNotEmitRunEvents(t *testing.T) {

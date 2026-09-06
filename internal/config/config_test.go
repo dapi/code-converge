@@ -10,7 +10,7 @@ import (
 )
 
 var codeConvergeEnv = []string{
-	"CODE_CONVERGE_LOG_FORMAT", "CODE_CONVERGE_HEARTBEAT", "CODE_CONVERGE_COLOR", "CODE_CONVERGE_MODE",
+	"CODE_CONVERGE_LOG_FORMAT", "CODE_CONVERGE_AGENT_BACKEND", "CODE_CONVERGE_PI_EXECUTABLE", "CODE_CONVERGE_HEARTBEAT", "CODE_CONVERGE_COLOR", "CODE_CONVERGE_MODE",
 	"CODE_CONVERGE_MAX_CYCLES", "CODE_CONVERGE_MAX_CI_RECOVERIES", "CODE_CONVERGE_CI_TIMEOUT", "CODE_CONVERGE_REVIEW_MODEL", "CODE_CONVERGE_REVIEW_REASONING_EFFORT",
 	"CODE_CONVERGE_FIX_MODEL", "CODE_CONVERGE_FIX_REASONING_EFFORT", "CODE_CONVERGE_FIX_PROMPT_FILE", "CODE_CONVERGE_FINALIZE_MODEL",
 	"CODE_CONVERGE_FINALIZE_REASONING_EFFORT", "CODE_CONVERGE_FINALIZE_PROMPT_FILE", "CODE_CONVERGE_CI_FIX_MODEL",
@@ -157,6 +157,27 @@ func TestResolveLogFormatReadsYAML(t *testing.T) {
 	format, err := ResolveLogFormat(root, home, OptionalString{})
 	if err != nil || format != "kv" {
 		t.Fatalf("format=%q err=%v", format, err)
+	}
+}
+
+func TestAgentBackendConfiguration(t *testing.T) {
+	cleanEnv(t)
+	root, home := repo(t)
+	cfg, err := Load(root, home, Overrides{AgentBackend: OptionalString{Value: "pi", Set: true}, PiExecutable: OptionalString{Value: "custom-pi", Set: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AgentBackend != "pi" || cfg.PiExecutable != "custom-pi" {
+		t.Fatalf("backend=%q executable=%q", cfg.AgentBackend, cfg.PiExecutable)
+	}
+}
+
+func TestInvalidAgentBackend(t *testing.T) {
+	cleanEnv(t)
+	root, home := repo(t)
+	_, err := Load(root, home, Overrides{AgentBackend: OptionalString{Value: "other", Set: true}})
+	if err == nil || !strings.Contains(err.Error(), "agent-backend") {
+		t.Fatalf("err=%v", err)
 	}
 }
 

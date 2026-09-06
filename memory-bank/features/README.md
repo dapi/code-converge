@@ -51,3 +51,4 @@ audience: humans_and_agents
 - [`FT-038/README.md`](FT-038/README.md) — strict YAML configuration delivery for issue #38.
 - [`FT-039/README.md`](FT-039/README.md) — active deterministic repository publication and CI orchestration for issue #39.
 - [`FT-042/README.md`](FT-042/README.md) — active configurable document-review prompt delivery for issue #42.
+- [`FT-045/README.md`](FT-045/README.md) — blocked opt-in Pi agent backend for issue #45; the high-risk Human Gate and Solution Ready design are accepted, while implementation awaits an approved restricted provider/credential/transport bridge.
