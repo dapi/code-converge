@@ -76,8 +76,9 @@ func TestFixUsesConfiguredPi(t *testing.T) {
 	if !strings.Contains(r.invocations[0].Stdin, "report") {
 		t.Fatalf("prompt = %q", r.invocations[0].Stdin)
 	}
-	if strings.Contains(strings.Join(r.invocations[0].Args, " "), "--no-tools") {
-		t.Fatal("fix must retain Pi's normal editing tools")
+	args := strings.Join(r.invocations[0].Args, " ")
+	if strings.Contains(args, "--no-tools") || !strings.Contains(args, "--tools read,edit,write") {
+		t.Fatalf("fix tools = %q, want edit-only tools", args)
 	}
 }
 

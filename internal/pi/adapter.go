@@ -82,7 +82,9 @@ func (a *Adapter) FixCI(ctx context.Context) error {
 }
 
 func interactiveArgs() []string {
-	return []string{"--print", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve"}
+	// Remediation can read and edit only the current worktree. In particular, it
+	// cannot use Pi's bash tool to perform host-owned Git or GitHub operations.
+	return []string{"--print", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve", "--tools", "read,edit,write"}
 }
 
 func reviewPatch(ctx context.Context, r runner.Runner, target repository.ReviewTarget) (string, error) {
