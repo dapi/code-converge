@@ -198,8 +198,8 @@ func Load(cwd, home string, overrides Overrides) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	if strings.TrimSpace(piExecutable) == "" {
-		return Config{}, fmt.Errorf("pi-executable must not be empty")
+	if agentBackend == "pi" && strings.TrimSpace(piExecutable) == "" {
+		return Config{}, fmt.Errorf("pi-executable must not be empty when agent-backend=pi")
 	}
 	color, colorSetting, err := resolve(spec{
 		name: "color", file: "color", env: "CODE_CONVERGE_COLOR", def: "auto", builtIn: "auto", defSource: SourceDefault, override: overrides.Color,

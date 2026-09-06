@@ -172,6 +172,17 @@ func TestAgentBackendConfiguration(t *testing.T) {
 	}
 }
 
+func TestPiExecutableIsRequiredOnlyForPi(t *testing.T) {
+	cleanEnv(t)
+	root, home := repo(t)
+	if _, err := Load(root, home, Overrides{PiExecutable: OptionalString{Value: "", Set: true}}); err != nil {
+		t.Fatalf("Codex configuration: %v", err)
+	}
+	if _, err := Load(root, home, Overrides{AgentBackend: OptionalString{Value: "pi", Set: true}, PiExecutable: OptionalString{Value: "", Set: true}}); err == nil {
+		t.Fatal("expected Pi executable error")
+	}
+}
+
 func TestInvalidAgentBackend(t *testing.T) {
 	cleanEnv(t)
 	root, home := repo(t)
