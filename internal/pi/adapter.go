@@ -100,8 +100,8 @@ func (a *Adapter) FixCI(ctx context.Context) error {
 }
 
 func interactiveArgs() []string {
-	// Remediation can read and edit only the current worktree. In particular, it
-	// cannot use Pi's bash tool to perform host-owned Git or GitHub operations.
+	// Remediation requires Pi's file-editing tools, but excludes its bash tool so
+	// it cannot perform host-owned Git or GitHub lifecycle operations.
 	return []string{"--print", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve", "--tools", "read,edit,write"}
 }
 

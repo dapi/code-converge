@@ -44,7 +44,7 @@ After a zero process exit, the adapter accepts exactly one assistant-role `messa
 
 ### Remediation
 
-Fix findings and Fix CI each start a new stateless Pi process in the current worktree with project resources disabled. They allow only Pi's `read`, `edit` and `write` tools: Pi can remediate files but cannot execute shell, Git or GitHub commands. The validated report is passed only to Fix findings. Pi never receives host-owned publication or CI operations; the workflow performs those after agent completion.
+Fix findings and Fix CI each start a new stateless Pi process in the current worktree with project resources disabled. They allow only Pi's `read`, `edit` and `write` tools: Pi can remediate files but cannot execute shell, Git or GitHub commands. The working-directory filesystem scope of Pi's built-in file tools is owned by the operator's Pi runtime, not by Code-Converge; Code-Converge makes no sandbox containment claim. The validated report is passed only to Fix findings. Pi never receives host-owned publication or CI operations; the workflow performs those after agent completion.
 
 ## Invariants
 
@@ -66,7 +66,7 @@ Fix findings and Fix CI each start a new stateless Pi process in the current wor
 
 ## Trade-offs
 
-Pi's provider runtime is deliberately the operator's local Pi runtime, rather than a Code-Converge-managed credential or network boundary. Review exposure is limited at the Pi protocol layer by providing only the prepared patch and no Pi tools. Remediation is intentionally writable through edit-only Pi tools; shell, Git and GitHub tools are excluded so the host retains delivery lifecycle control.
+Pi's provider runtime is deliberately the operator's local Pi runtime, rather than a Code-Converge-managed credential, network or filesystem sandbox boundary. Review exposure is limited at the Pi protocol layer by providing only the prepared patch and no Pi tools. Remediation is intentionally writable through edit-only Pi tools; shell, Git and GitHub tools are excluded so the host retains delivery lifecycle control.
 
 ## Traceability
 
