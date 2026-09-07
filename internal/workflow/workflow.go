@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/dapi/code-converge/internal/codex"
+	"github.com/dapi/code-converge/internal/agent"
 	"github.com/dapi/code-converge/internal/config"
 	"github.com/dapi/code-converge/internal/event"
 	"github.com/dapi/code-converge/internal/repository"
@@ -23,11 +23,7 @@ const (
 	ExitInterrupted       = 130
 )
 
-type Agent interface {
-	Review(context.Context) (codex.ReviewResult, error)
-	FixFindings(context.Context, string) error
-	FixCI(context.Context) error
-}
+type Agent = agent.Agent
 
 type Repository interface {
 	HasChanges(context.Context) (bool, error)
@@ -405,6 +401,9 @@ func (w *Workflow) runFixCI(ctx context.Context, phase, cycle int, now func() ti
 }
 
 func (w *Workflow) stageModel(stage string) string {
+	if w.Config.AgentBackend == "pi" {
+		return "agent-default"
+	}
 	switch stage {
 	case "review":
 		if w.Config.ReviewModel == "" {
@@ -427,6 +426,9 @@ func (w *Workflow) stageModel(stage string) string {
 }
 
 func (w *Workflow) stageReasoningEffort(stage string) string {
+	if w.Config.AgentBackend == "pi" {
+		return "agent-default"
+	}
 	switch stage {
 	case "review":
 		if w.Config.ReviewEffort != "" {
@@ -485,7 +487,7 @@ func milliseconds(value time.Duration) string {
 	return strconv.FormatInt(ms, 10)
 }
 
-func countFields(counts codex.Counts) []event.Field {
+func countFields(counts agent.Counts) []event.Field {
 	return []event.Field{
 		intField("findings_total", counts.Total()),
 		intField("findings_critical", counts.Critical),

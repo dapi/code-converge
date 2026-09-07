@@ -22,6 +22,7 @@ audience: humans_and_agents
 
 - [ADR-001: Interactive terminal runtime](ADR-001-interactive-terminal-runtime.md) — accepted minimal cross-platform terminal capability and raw-mode boundary for FT-010.
 - [ADR-002: Deterministic delivery orchestration](ADR-002-deterministic-delivery-orchestration.md) — accepted ownership boundary for repository publication and CI polling.
+- [ADR-003: Agent-neutral workflow contract](ADR-003-agent-neutral-workflow-contract.md) — accepted reusable boundary for multiple local agent adapters; approved through FT-045 high-risk Human Gate.
 
 ## Naming
 

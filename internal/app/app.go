@@ -10,9 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dapi/code-converge/internal/agent"
 	"github.com/dapi/code-converge/internal/codex"
 	"github.com/dapi/code-converge/internal/config"
 	"github.com/dapi/code-converge/internal/event"
+	"github.com/dapi/code-converge/internal/pi"
 	"github.com/dapi/code-converge/internal/repository"
 	"github.com/dapi/code-converge/internal/runner"
 	"github.com/dapi/code-converge/internal/session"
@@ -32,6 +34,8 @@ type globalFlagSpec struct {
 
 var globalFlagSpecs = []globalFlagSpec{
 	{"log-format", "Output", "Workflow output format: human or kv.", func(f *flag.FlagSet, o *config.Overrides) { bind(f, "log-format", &o.LogFormat) }},
+	{"agent-backend", "Agent", "Agent backend: codex (default) or pi.", func(f *flag.FlagSet, o *config.Overrides) { bind(f, "agent-backend", &o.AgentBackend) }},
+	{"pi-executable", "Agent", "Pi executable when agent-backend=pi (default pi).", func(f *flag.FlagSet, o *config.Overrides) { bind(f, "pi-executable", &o.PiExecutable) }},
 	{"heartbeat", "Output", "Human-output liveness interval.", func(f *flag.FlagSet, o *config.Overrides) { bind(f, "heartbeat", &o.Heartbeat) }},
 	{"color", "Output", "Interactive human-output color: auto, always, or never.", func(f *flag.FlagSet, o *config.Overrides) { bind(f, "color", &o.Color) }},
 	{"mode", "Workflow", "Execution profile: fast or best.", func(f *flag.FlagSet, o *config.Overrides) { bind(f, "mode", &o.Mode) }},
@@ -297,8 +301,21 @@ func (a App) Run(ctx context.Context, args []string) int {
 	if view != nil {
 		agentOutput = logger.AgentOutput
 	}
-	agent := codex.Adapter{Runner: processRunner, Config: cfg, ReviewScope: reviewScope, Output: agentOutput}
-	w := workflow.Workflow{Config: cfg, Agent: &agent, Repository: repository.Status{Runner: processRunner}, Log: &logger, Err: stderr, Now: a.Now}
+	var selectedAgent agent.Agent
+	switch cfg.AgentBackend {
+	case "codex":
+		selectedAgent = &codex.Adapter{Runner: processRunner, Config: cfg, ReviewScope: reviewScope, Output: agentOutput}
+	case "pi":
+		if err := pi.Validate(runCtx, processRunner, cfg.PiExecutable); err != nil {
+			fmt.Fprintf(stderr, "code-converge: configuration: %v\n", err)
+			return workflow.ExitOperational
+		}
+		selectedAgent = &pi.Adapter{Runner: processRunner, Config: cfg, ReviewScope: reviewScope, Output: agentOutput}
+	default:
+		fmt.Fprintf(stderr, "code-converge: configuration: unsupported agent backend %q\n", cfg.AgentBackend)
+		return workflow.ExitOperational
+	}
+	w := workflow.Workflow{Config: cfg, Agent: selectedAgent, Repository: repository.Status{Runner: processRunner}, Log: &logger, Err: stderr, Now: a.Now}
 	return w.Run(runCtx)
 }
 

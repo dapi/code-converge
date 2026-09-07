@@ -28,6 +28,8 @@ type OptionalString struct {
 
 type Overrides struct {
 	LogFormat             OptionalString
+	AgentBackend          OptionalString
+	PiExecutable          OptionalString
 	Heartbeat             OptionalString
 	Color                 OptionalString
 	Mode                  OptionalString
@@ -65,6 +67,8 @@ type Config struct {
 	Root string
 
 	LogFormat           string
+	AgentBackend        string
+	PiExecutable        string
 	Heartbeat           time.Duration
 	Color               string
 	Mode                string
@@ -104,6 +108,8 @@ type fileConfig map[string]string
 
 type yamlFileConfig struct {
 	LogFormat           *string `yaml:"log-format"`
+	AgentBackend        *string `yaml:"agent-backend"`
+	PiExecutable        *string `yaml:"pi-executable"`
 	Heartbeat           *string `yaml:"heartbeat"`
 	Color               *string `yaml:"color"`
 	Mode                *string `yaml:"mode"`
@@ -177,6 +183,24 @@ func Load(cwd, home string, overrides Overrides) (Config, error) {
 	if logFormat != "kv" && logFormat != "human" {
 		return Config{}, fmt.Errorf("log-format must be one of: kv, human")
 	}
+	agentBackend, agentBackendSetting, err := resolve(spec{
+		name: "agent-backend", file: "agent-backend", env: "CODE_CONVERGE_AGENT_BACKEND", def: "codex", builtIn: "codex", defSource: SourceDefault, override: overrides.AgentBackend,
+	}, cwd, userDir, projectDir)
+	if err != nil {
+		return Config{}, err
+	}
+	if agentBackend != "codex" && agentBackend != "pi" {
+		return Config{}, fmt.Errorf("agent-backend must be one of: codex, pi")
+	}
+	piExecutable, piExecutableSetting, err := resolve(spec{
+		name: "pi-executable", file: "pi-executable", env: "CODE_CONVERGE_PI_EXECUTABLE", def: "pi", builtIn: "pi", defSource: SourceDefault, override: overrides.PiExecutable,
+	}, cwd, userDir, projectDir)
+	if err != nil {
+		return Config{}, err
+	}
+	if agentBackend == "pi" && strings.TrimSpace(piExecutable) == "" {
+		return Config{}, fmt.Errorf("pi-executable must not be empty when agent-backend=pi")
+	}
 	color, colorSetting, err := resolve(spec{
 		name: "color", file: "color", env: "CODE_CONVERGE_COLOR", def: "auto", builtIn: "auto", defSource: SourceDefault, override: overrides.Color,
 	}, cwd, userDir, projectDir)
@@ -241,8 +265,8 @@ func Load(cwd, home string, overrides Overrides) (Config, error) {
 	}
 
 	values := make(map[string]string, len(specs))
-	settings := make([]Setting, 0, len(specs)+4)
-	settings = append(settings, logFormatSetting, heartbeatSetting, colorSetting, modeSetting)
+	settings := make([]Setting, 0, len(specs)+6)
+	settings = append(settings, logFormatSetting, agentBackendSetting, piExecutableSetting, heartbeatSetting, colorSetting, modeSetting)
 	for _, item := range specs {
 		value, setting, resolveErr := resolve(item, cwd, userDir, projectDir)
 		if resolveErr != nil {
@@ -295,7 +319,7 @@ func Load(cwd, home string, overrides Overrides) (Config, error) {
 		values["fix-prompt"] = documentFixPrompt
 	}
 	return Config{
-		Root: root, LogFormat: logFormat, Heartbeat: heartbeat, Color: color,
+		Root: root, LogFormat: logFormat, AgentBackend: agentBackend, PiExecutable: piExecutable, Heartbeat: heartbeat, Color: color,
 		Mode: mode, MaxCycles: maxCycles, MaxCIRecoveries: maxCI, CITimeout: ciTimeout,
 		ReviewModel: values["review-model"], ReviewEffort: values["review-reasoning-effort"],
 		FixModel: values["fix-model"], FixEffort: values["fix-reasoning-effort"], FixPrompt: values["fix-prompt"], ReviewPrompt: reviewPrompt, DocumentReview: documentReview,
@@ -560,6 +584,8 @@ func readFileConfig(dir string) (fileConfig, error) {
 		}
 	}
 	setString("log-format", decoded.LogFormat)
+	setString("agent-backend", decoded.AgentBackend)
+	setString("pi-executable", decoded.PiExecutable)
 	setString("heartbeat", decoded.Heartbeat)
 	setString("color", decoded.Color)
 	setString("mode", decoded.Mode)
